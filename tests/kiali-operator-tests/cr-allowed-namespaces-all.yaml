@@ -1,0 +1,10 @@
+name: "cr_allowed_namespaces_all"
+description: "Verify KIALI_CR_ALLOWED_NAMESPACES supports ** to approve all namespaces"
+helm_args:
+  - "--set"
+  - "crAllowedNamespaces=**"
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: "**"
+should_fail: false

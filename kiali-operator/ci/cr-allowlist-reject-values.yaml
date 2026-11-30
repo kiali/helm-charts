@@ -1,0 +1,9 @@
+# Integration test: a Kiali CR created in a namespace that is not in the operator's
+# KIALI_CR_ALLOWED_NAMESPACES allow-list must be rejected (failed reconciliation,
+# nothing installed) and must remain deletable.
+testName: cr-allowlist-reject
+# ct installs from the source directory where values.yaml still contains the
+# ${HELM_IMAGE_*} build tokens, so the image must be set explicitly here.
+image:
+  repo: quay.io/kiali/kiali-operator
+  tag: latest

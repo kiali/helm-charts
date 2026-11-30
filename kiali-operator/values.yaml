@@ -126,6 +126,19 @@ allowSecurityContextOverride: false
 # Note that this will be overriden to "true" if cr.create is true and cr.spec.deployment.cluster_wide_access=true.
 allowAllAccessibleNamespaces: true
 
+# crAllowedNamespaces tells the operator which namespaces it will process Kiali and
+# OSSMConsole CRs from. The operator will refuse to process (and will install nothing
+# for) a CR created in a namespace that is not in this list. The value is a
+# comma-separated list of namespaces.
+# If this is "" (the default), only the operator's own namespace is approved.
+# If this is "**", all namespaces are approved (the pre-2.36 behavior) - only use this on
+# clusters where solely trusted users can create CRs.
+# Note: the namespaces where this chart itself creates Kiali CRs (watchNamespace, if set,
+# and cr.namespace when cr.create is true) are always implicitly approved. An explicit
+# list replaces the default - include the operator's own namespace in the list to keep
+# it approved.
+crAllowedNamespaces: ""
+
 # watchesFile: If specified, this determines what watches file will be used to configure the operator. There are four different
 # files that can be selected: (a) `watches-os.yaml`, (b) `watches-os-ns.yaml`, (c) `watches-k8s.yaml` or (d) `watches-k8s-ns.yaml`.
 # The first two are for OpenShift only, the last two are for non-OpenShift Kubernetes clusters. The two with "-ns" in their name

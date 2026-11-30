@@ -1,0 +1,14 @@
+name: "cr_allowed_namespaces_with_cr_namespace_and_list"
+description: "Verify cr.namespace is appended to an explicit crAllowedNamespaces list"
+helm_args:
+  - "--set"
+  - "crAllowedNamespaces={ns-a,ns-b}"
+  - "--set"
+  - "cr.create=true"
+  - "--set"
+  - "cr.namespace=ns-c"
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: "ns-a,ns-b,ns-c"
+should_fail: false

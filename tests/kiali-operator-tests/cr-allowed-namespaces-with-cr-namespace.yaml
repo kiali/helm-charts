@@ -1,0 +1,12 @@
+name: "cr_allowed_namespaces_with_cr_namespace"
+description: "Verify the chart auto-approves cr.namespace when the chart creates the Kiali CR"
+helm_args:
+  - "--set"
+  - "cr.create=true"
+  - "--set"
+  - "cr.namespace=istio-system"
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: "istio-system"
+should_fail: false

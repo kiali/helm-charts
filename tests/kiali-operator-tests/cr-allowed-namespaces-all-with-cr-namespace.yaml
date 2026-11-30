@@ -1,0 +1,14 @@
+name: "cr_allowed_namespaces_all_with_cr_namespace"
+description: "Verify ** is not modified even when cr.namespace is set"
+helm_args:
+  - "--set"
+  - "crAllowedNamespaces=**"
+  - "--set"
+  - "cr.create=true"
+  - "--set"
+  - "cr.namespace=istio-system"
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: "**"
+should_fail: false

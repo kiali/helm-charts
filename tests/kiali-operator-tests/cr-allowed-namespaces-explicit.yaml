@@ -1,0 +1,10 @@
+name: "cr_allowed_namespaces_explicit"
+description: "Verify KIALI_CR_ALLOWED_NAMESPACES is set from an explicit comma-separated list"
+helm_args:
+  - "--set"
+  - "crAllowedNamespaces={ns-a,ns-b}"
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: "ns-a,ns-b"
+should_fail: false

@@ -71,3 +71,37 @@ This aborts if .Values.skipResources has invalid values.
   {{- end }}
   {{- has $name $ctx.Values.skipResources }}
 {{- end }}
+
+{{/*
+Computes the KIALI_CR_ALLOWED_NAMESPACES value for the operator deployment.
+This is the explicit crAllowedNamespaces value ("**" approves all namespaces), with the
+namespaces where this chart itself creates Kiali CRs (watchNamespace, if set, and
+cr.namespace when cr.create is true) always implicitly included so the chart's own
+CR-creation flow keeps working. An empty result means the operator falls back to
+approving only its own namespace (the secure default).
+*/}}
+{{- define "kiali-operator.crAllowedNamespaces" -}}
+  {{- $val := "" }}
+  {{- if kindIs "slice" .Values.crAllowedNamespaces }}
+    {{- $val = join "," .Values.crAllowedNamespaces | trim }}
+  {{- else }}
+    {{- $val = .Values.crAllowedNamespaces | toString | trim }}
+  {{- end }}
+  {{- if ne $val "**" }}
+    {{- $extra := list }}
+    {{- if .Values.watchNamespace }}
+      {{- $extra = append $extra (.Values.watchNamespace | toString | trim) }}
+    {{- end }}
+    {{- if and .Values.cr.create .Values.cr.namespace }}
+      {{- $extra = append $extra (.Values.cr.namespace | toString | trim) }}
+    {{- end }}
+    {{- range $ns := $extra }}
+      {{- if $val }}
+        {{- $val = print $val "," $ns }}
+      {{- else }}
+        {{- $val = $ns }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+  {{- $val }}
+{{- end }}

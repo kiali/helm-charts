@@ -1,0 +1,22 @@
+# Integration test: a Kiali CR created in the operator's own namespace (the default
+# approved namespace when crAllowedNamespaces is not set) must reconcile normally.
+# The chart pre-creates the Kiali CR (cr.create=true) in the release namespace.
+testName: cr-allowlist-allow
+# ct installs from the source directory where values.yaml still contains the
+# ${HELM_IMAGE_*} build tokens, so the image must be set explicitly here.
+image:
+  repo: quay.io/kiali/kiali-operator
+  tag: latest
+# The CR pins the Kiali Server image explicitly (the test operator image may be a
+# dev build whose version cannot be mapped to a released Kiali Server image), which
+# requires the ad-hoc image gate to be open.
+allowAdHocKialiImage: true
+cr:
+  create: true
+  spec:
+    deployment:
+      image_name: quay.io/kiali/kiali
+      image_version: v2.35.0
+      cluster_wide_access: true
+    auth:
+      strategy: anonymous

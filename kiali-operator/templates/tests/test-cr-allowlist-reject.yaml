@@ -1,0 +1,113 @@
+{{- if eq .Values.testName "cr-allowlist-reject" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "kiali-operator.fullname" . }}-test-cr-allowlist-reject
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kiali-operator.labels" . | nindent 4 }}
+    ci-test: "true"
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  serviceAccountName: {{ include "kiali-operator.fullname" . }}-test
+  containers:
+  - name: test
+    image: quay.io/curl/curl:latest
+    command:
+    - /bin/sh
+    - -c
+    - |
+      set -e
+      curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+      chmod +x kubectl
+      export PATH="$(pwd):$PATH"
+      echo "Testing Kiali CR namespace allow-list rejection..."
+
+      TEST_NS=kiali-itest-cr-reject
+      CR_NAME=kiali-itest-cr-reject
+
+      # Clean up any leftovers from a previous (failed) run so this test is idempotent.
+      kubectl delete kiali ${CR_NAME} -n ${TEST_NS} --ignore-not-found=true --timeout=120s || true
+      kubectl delete namespace ${TEST_NS} --ignore-not-found=true --timeout=120s || true
+      # A previous run against an operator without the allow-list fix may have fully
+      # reconciled this CR; cluster-scoped Kiali resources survive namespace deletion,
+      # so remove those too or the "nothing was created" assertions below would trip
+      # on the leftovers.
+      kubectl delete clusterrole ${CR_NAME} --ignore-not-found=true
+      kubectl delete clusterrolebinding ${CR_NAME} --ignore-not-found=true
+
+      # Create a namespace that is NOT in the operator's allow-list. With the default
+      # crAllowedNamespaces (empty) the only approved namespace is the operator's own
+      # namespace (the release namespace), so a Kiali CR here must be rejected.
+      kubectl create namespace ${TEST_NS}
+
+      # Create a Kiali CR in the unapproved namespace.
+      kubectl apply -n ${TEST_NS} -f - <<EOFYAML
+      apiVersion: kiali.io/v1alpha1
+      kind: Kiali
+      metadata:
+        name: ${CR_NAME}
+      spec:
+        auth:
+          strategy: anonymous
+        deployment:
+          instance_name: ${CR_NAME}
+          cluster_wide_access: true
+      EOFYAML
+
+      # Wait for the operator to reject the CR: its status must report a Failure
+      # condition whose message is the allow-list rejection. A healthy operator
+      # rejects the CR within seconds, so this timeout only needs to cover the
+      # reconcile itself plus a margin for a slow cluster.
+      TIMEOUT=120
+      ELAPSED=0
+      while true; do
+        FAILURE_MSG=$(kubectl get kiali ${CR_NAME} -n ${TEST_NS} -o jsonpath='{.status.conditions[?(@.type=="Failure")].message}' 2>/dev/null || true)
+        if echo "${FAILURE_MSG}" | grep -q "forbidden from processing a Kiali CR"; then
+          echo "PASS: CR was rejected as expected:"
+          echo "${FAILURE_MSG}"
+          break
+        fi
+        if [ ${ELAPSED} -ge ${TIMEOUT} ]; then
+          echo "FAIL: the Kiali CR in namespace [${TEST_NS}] was not rejected within ${TIMEOUT}s"
+          echo "Either the operator image predates the allow-list fix, or the rejection is not being reported."
+          kubectl get kiali ${CR_NAME} -n ${TEST_NS} -o yaml || true
+          exit 1
+        fi
+        echo "Waiting for the operator to reject the CR... ${ELAPSED}s / ${TIMEOUT}s elapsed"
+        sleep 30
+        ELAPSED=$((ELAPSED+30))
+      done
+
+      # Assert the rejection message names the unapproved namespace.
+      echo "${FAILURE_MSG}" | grep -q "namespace \[${TEST_NS}\]" || {
+        echo "FAIL: rejection message does not mention the unapproved namespace [${TEST_NS}]: ${FAILURE_MSG}"
+        exit 1
+      }
+
+      # Assert nothing was installed for the rejected CR.
+      if kubectl get deployment ${CR_NAME} -n ${TEST_NS} 2>/dev/null; then
+        echo "FAIL: a Deployment was created for the rejected CR"; exit 1
+      fi
+      if kubectl get serviceaccount ${CR_NAME}-service-account -n ${TEST_NS} 2>/dev/null; then
+        echo "FAIL: a ServiceAccount was created for the rejected CR"; exit 1
+      fi
+      if kubectl get configmap ${CR_NAME} -n ${TEST_NS} 2>/dev/null; then
+        echo "FAIL: a ConfigMap was created for the rejected CR"; exit 1
+      fi
+      if kubectl get clusterrole ${CR_NAME} 2>/dev/null; then
+        echo "FAIL: a ClusterRole was created for the rejected CR"; exit 1
+      fi
+      echo "PASS: no Kiali resources were created for the rejected CR"
+
+      # Assert the rejected CR can be deleted (the allow-list gate must not block
+      # the removal path, or the finalizer would deadlock the CR).
+      kubectl delete kiali ${CR_NAME} -n ${TEST_NS} --timeout=120s
+      echo "PASS: the rejected CR was deleted"
+
+      kubectl delete namespace ${TEST_NS} --timeout=120s
+      echo "All cr-allowlist-reject assertions passed"
+  restartPolicy: Never
+{{- end }}
