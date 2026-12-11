@@ -1,0 +1,66 @@
+{{- if eq .Values.testName "cr-allowlist-allow" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "kiali-operator.fullname" . }}-test-cr-allowlist-allow
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kiali-operator.labels" . | nindent 4 }}
+    ci-test: "true"
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  serviceAccountName: {{ include "kiali-operator.fullname" . }}-test
+  containers:
+  - name: test
+    image: quay.io/curl/curl:latest
+    command:
+    - /bin/sh
+    - -c
+    - |
+      set -e
+      curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+      chmod +x kubectl
+      export PATH="$(pwd):$PATH"
+      echo "Testing Kiali CR namespace allow-list approval..."
+
+      # The chart pre-created the Kiali CR (cr.create=true) in this release namespace,
+      # which is the operator's own namespace and therefore approved by the default
+      # allow-list (crAllowedNamespaces empty). The CR must reconcile normally.
+      CR_NS={{ .Release.Namespace }}
+      CR_NAME={{ .Values.cr.name }}
+
+      # Wait for the CR to reconcile successfully.
+      TIMEOUT=300
+      ELAPSED=0
+      while true; do
+        SUCCESS=$(kubectl get kiali ${CR_NAME} -n ${CR_NS} -o jsonpath='{.status.conditions[?(@.type=="Successful")].status}' 2>/dev/null || true)
+        if [ "${SUCCESS}" == "True" ]; then
+          echo "PASS: the Kiali CR in the operator namespace reconciled successfully"
+          break
+        fi
+        if [ ${ELAPSED} -ge ${TIMEOUT} ]; then
+          echo "FAIL: the Kiali CR in namespace [${CR_NS}] did not reconcile successfully within ${TIMEOUT}s"
+          kubectl get kiali ${CR_NAME} -n ${CR_NS} -o yaml || true
+          exit 1
+        fi
+        echo "Waiting for the Kiali CR to reconcile... ${ELAPSED}s / ${TIMEOUT}s elapsed"
+        sleep 30
+        ELAPSED=$((ELAPSED+30))
+      done
+
+      # Assert the Kiali server resources exist in this namespace.
+      kubectl get serviceaccount ${CR_NAME}-service-account -n ${CR_NS}
+      echo "PASS: the Kiali ServiceAccount exists"
+      kubectl rollout status deployment ${CR_NAME} -n ${CR_NS} --timeout=300s
+      echo "PASS: the Kiali server deployment is available"
+
+      # Delete the CR and let the operator remove the Kiali server, so the chart
+      # uninstalls cleanly afterwards.
+      kubectl delete kiali ${CR_NAME} -n ${CR_NS} --timeout=300s
+      echo "PASS: the Kiali CR was deleted and the operator removed the Kiali server"
+
+      echo "All cr-allowlist-allow assertions passed"
+  restartPolicy: Never
+{{- end }}

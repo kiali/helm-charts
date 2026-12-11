@@ -1,0 +1,8 @@
+name: "cr_allowed_namespaces_default"
+description: "Verify KIALI_CR_ALLOWED_NAMESPACES defaults to empty (operator approves only its own namespace)"
+helm_args: []
+yq_query: "select(.kind == \"Deployment\") | .spec.template.spec.containers[0].env[] | select(.name == \"KIALI_CR_ALLOWED_NAMESPACES\") | {\"name\": .name, \"value\": .value}"
+expected_result: |
+  name: KIALI_CR_ALLOWED_NAMESPACES
+  value: ""
+should_fail: false

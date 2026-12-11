@@ -118,7 +118,7 @@ jobs:
 
     - name: Install Istio and Prometheus
       run: |
-        helm repo add istio https://istio-release.storage.googleapis.com/charts
+        helm repo add istio https://blob.istio.io/istio-release/charts
         helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
         helm repo update
         kubectl create namespace istio-system

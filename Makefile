@@ -368,3 +368,114 @@ run-server-itest-single:
 		echo "===============================================" ;\
 	fi ;\
 	exit $$TEST_EXIT_CODE
+
+## run-operator-itests: Run the Kiali Operator Helm integration tests (requires live cluster)
+## Example: make run-operator-itests
+## Example (with a dev operator image pushed to the cluster's registry):
+##   make run-operator-itests OPERATOR_ITEST_IMAGE_REPO=localhost:5000/kiali-operator OPERATOR_ITEST_IMAGE_TAG=v2.36.0-SNAPSHOT
+OPERATOR_ITEST_IMAGE_REPO ?= quay.io/kiali/kiali-operator
+OPERATOR_ITEST_IMAGE_TAG ?= latest
+.PHONY: run-operator-itests
+run-operator-itests: build-helm-charts
+	@echo "Checking if Kubernetes cluster is available..."
+	@if ! kubectl cluster-info >/dev/null 2>&1; then \
+		echo "ERROR: No Kubernetes cluster is available. Please ensure a cluster is running and accessible via kubectl." ;\
+		exit 1 ;\
+	fi
+	@echo "Kubernetes cluster is available."
+	@echo ""
+	@echo "Checking for chart-testing (ct)..."
+	@CT_BIN="" ;\
+	TEST_EXIT_CODE=0 ;\
+	if command -v ct >/dev/null 2>&1; then \
+		CT_BIN=ct ;\
+		echo "Using ct from PATH: $$(which ct)" ;\
+	elif [ -f "${OUTDIR}/bin/ct" ]; then \
+		CT_BIN="${OUTDIR}/bin/ct" ;\
+		echo "Using ct from ${OUTDIR}/bin/ct" ;\
+	else \
+		echo "chart-testing not found. Downloading..." ;\
+		mkdir -p "${OUTDIR}/bin" ;\
+		CT_VERSION="v3.11.0" ;\
+		CT_URL="https://github.com/helm/chart-testing/releases/download/$${CT_VERSION}/chart-testing_$${CT_VERSION#v}_linux_amd64.tar.gz" ;\
+		curl -sSL "$${CT_URL}" | tar -xz -C "${OUTDIR}/bin" ct ;\
+		chmod +x "${OUTDIR}/bin/ct" ;\
+		CT_BIN="${OUTDIR}/bin/ct" ;\
+		echo "Downloaded ct to ${OUTDIR}/bin/ct" ;\
+	fi ;\
+	echo "Running Kiali Operator Helm integration tests with chart-testing (operator image: ${OPERATOR_ITEST_IMAGE_REPO}:${OPERATOR_ITEST_IMAGE_TAG})..." ;\
+	echo "Temporarily moving .helmignore to allow test templates..." ;\
+	if [ -f "kiali-operator/.helmignore" ]; then \
+		mv kiali-operator/.helmignore kiali-operator/.helmignore.bak ;\
+	fi ;\
+	$$CT_BIN install --charts kiali-operator \
+	  --helm-extra-args "--timeout 10m" \
+	  --helm-extra-set-args "--set image.repo=${OPERATOR_ITEST_IMAGE_REPO} --set image.tag=${OPERATOR_ITEST_IMAGE_TAG}" || TEST_EXIT_CODE=$$? ;\
+	if [ -f "kiali-operator/.helmignore.bak" ]; then \
+		mv kiali-operator/.helmignore.bak kiali-operator/.helmignore ;\
+	fi ;\
+	exit $$TEST_EXIT_CODE
+
+## run-operator-itest-single: Run a single Kiali Operator Helm integration test (requires TEST_NAME variable and live cluster)
+## Example: make run-operator-itest-single TEST_NAME=cr-allowlist-reject
+.PHONY: run-operator-itest-single
+run-operator-itest-single:
+	@if [ -z "$(TEST_NAME)" ]; then \
+		echo "ERROR: TEST_NAME variable is required" ;\
+		echo "Usage: make run-operator-itest-single TEST_NAME=<test-name> [OPERATOR_ITEST_IMAGE_REPO=... OPERATOR_ITEST_IMAGE_TAG=...]" ;\
+		echo "Available tests:" ;\
+		ls -1 kiali-operator/ci/*.yaml | xargs -n1 basename | sed 's/-values.yaml//' ;\
+		exit 1 ;\
+	fi ;\
+	VALUES_FILE="kiali-operator/ci/$(TEST_NAME)-values.yaml" ;\
+	if [ ! -f "$${VALUES_FILE}" ]; then \
+		echo "ERROR: Test values file not found: $${VALUES_FILE}" ;\
+		echo "Available tests:" ;\
+		ls -1 kiali-operator/ci/*.yaml | xargs -n1 basename | sed 's/-values.yaml//' ;\
+		exit 1 ;\
+	fi ;\
+	echo "Running single integration test: $(TEST_NAME) (operator image: ${OPERATOR_ITEST_IMAGE_REPO}:${OPERATOR_ITEST_IMAGE_TAG})" ;\
+	RELEASE_NAME="kiali-operator-test-$(TEST_NAME)" ;\
+	NAMESPACE="kiali-operator-test" ;\
+	TEST_EXIT_CODE=0 ;\
+	echo "Temporarily moving .helmignore to allow test templates..." ;\
+	if [ -f "kiali-operator/.helmignore" ]; then \
+		mv kiali-operator/.helmignore kiali-operator/.helmignore.bak ;\
+	fi ;\
+	echo "Installing chart with values file: $${VALUES_FILE}..." ;\
+	if helm install "$${RELEASE_NAME}" ./kiali-operator \
+		--namespace "$${NAMESPACE}" \
+		--create-namespace \
+		--values "$${VALUES_FILE}" \
+		--set "image.repo=${OPERATOR_ITEST_IMAGE_REPO}" \
+		--set "image.tag=${OPERATOR_ITEST_IMAGE_TAG}" \
+		--wait --timeout 5m ; then \
+		echo "" ;\
+		echo "Running helm test..." ;\
+		helm test "$${RELEASE_NAME}" -n "$${NAMESPACE}" --timeout 15m || TEST_EXIT_CODE=$$? ;\
+	else \
+		echo "ERROR: Chart installation failed" ;\
+		TEST_EXIT_CODE=1 ;\
+	fi ;\
+	if [ -f "kiali-operator/.helmignore.bak" ]; then \
+		mv kiali-operator/.helmignore.bak kiali-operator/.helmignore ;\
+	fi ;\
+	if [ $$TEST_EXIT_CODE -eq 0 ]; then \
+		echo "" ;\
+		echo "Cleaning up..." ;\
+		helm uninstall "$${RELEASE_NAME}" -n "$${NAMESPACE}" 2>/dev/null || true ;\
+		kubectl delete namespace "$${NAMESPACE}" --timeout=120s 2>/dev/null || true ;\
+	else \
+		echo "" ;\
+		echo "===============================================" ;\
+		echo "TEST FAILED - Resources left for debugging" ;\
+		echo "===============================================" ;\
+		echo "To view test logs:" ;\
+		echo "  kubectl logs -l ci-test=true -n $${NAMESPACE}" ;\
+		echo "" ;\
+		echo "To cleanup manually when done:" ;\
+		echo "  helm uninstall $${RELEASE_NAME} -n $${NAMESPACE}" ;\
+		echo "  kubectl delete namespace $${NAMESPACE}" ;\
+		echo "===============================================" ;\
+	fi ;\
+	exit $$TEST_EXIT_CODE

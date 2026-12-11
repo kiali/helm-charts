@@ -117,6 +117,7 @@ The namespace-watching variants (`watches-os-ns.yaml`, `watches-k8s-ns.yaml`) ar
 - `ALLOW_AD_HOC_KIALI_NAMESPACE` / `ALLOW_AD_HOC_KIALI_IMAGE` / `ALLOW_AD_HOC_CONTAINERS` — security gates that control what Kiali CR authors can override
 - `ALLOW_SECURITY_CONTEXT_OVERRIDE` — when false, the operator enforces a restrictive security context on the Kiali container regardless of what the CR specifies
 - `ALLOW_ALL_ACCESSIBLE_NAMESPACES` — defaults to `true` (mirrors `allowAllAccessibleNamespaces: true` in `values.yaml`). The template expression is `(cr.create AND cr.spec.deployment.cluster_wide_access) OR allowAllAccessibleNamespaces`, so changing this to false requires explicitly setting `allowAllAccessibleNamespaces: false`
+- `KIALI_CR_ALLOWED_NAMESPACES` — computed by the `kiali-operator.crAllowedNamespaces` helper from `crAllowedNamespaces`; empty (the default) means the operator approves only its own namespace, `**` approves all namespaces, and a comma-separated list approves those namespaces. `watchNamespace` (when set) and `cr.namespace` (when `cr.create` is true) are always appended so the chart's own CR-creation flow keeps working.
 - `ALLOW_AD_HOC_OSSMCONSOLE_IMAGE` — OpenShift only; controls whether CR authors can specify a custom OSSMC image
 - `ANSIBLE_DEBUG_LOGS` / `ANSIBLE_VERBOSITY_KIALI_KIALI_IO` — controlled by `debug.enabled` and `debug.verbosity`
 - `ANSIBLE_VERBOSITY_OSSMCONSOLE_KIALI_IO` — OpenShift only; set from `debug.verbosity`, same as the Kiali verbosity var
@@ -154,6 +155,7 @@ The namespace-watching variants (`watches-os-ns.yaml`, `watches-k8s-ns.yaml`) ar
 | `allowAdHocContainers` | `false` | Allow CR to add sidecar containers |
 | `allowSecurityContextOverride` | `false` | Allow CR to override Kiali container security context |
 | `allowAllAccessibleNamespaces` | `true` | Allow `cluster_wide_access: true` in Kiali CRs |
+| `crAllowedNamespaces` | `""` | Namespaces whose Kiali CRs the operator processes (empty = operator namespace only, `**` = all) |
 | `skipResources` | `[]` | RBAC resources to skip (for external management) |
 | `metrics.enabled` | `true` | Expose Prometheus metrics on `:8080` |
 | `probes.readiness.periodSeconds` | `30` | Operator readiness probe period |

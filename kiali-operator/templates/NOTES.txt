@@ -13,14 +13,12 @@ The Kiali Operator [{{ .Chart.AppVersion }}] has been installed in namespace [{{
 {{- end }}
 ===============
 
+{{- $allowed := include "kiali-operator.crAllowedNamespaces" . }}
+{{- $operatorNsApproved := or (eq $allowed "**") (eq $allowed "") (regexMatch (printf "(^|,) *%s *(,|$)" .Release.Namespace) $allowed) }}
+{{- $crInOperatorNs := and .Values.cr.create (or (and (not .Values.watchNamespace) (not .Values.cr.namespace)) (and (.Values.watchNamespace) (eq .Values.watchNamespace .Release.Namespace)) (and (.Values.cr.namespace) (eq .Values.cr.namespace .Release.Namespace))) }}
 {{- if .Values.cr.create }}
-  {{- if or (and (not .Values.watchNamespace) (not .Values.cr.namespace)) (and (.Values.watchNamespace) (eq .Values.watchNamespace .Release.Namespace)) (and (.Values.cr.namespace) (eq .Values.cr.namespace .Release.Namespace)) }}
+  {{- if $crInOperatorNs }}
 You have elected to install a Kiali CR in the same namespace as the operator [{{ .Release.Namespace }}]. You should be able to access Kiali soon.
-
-================================
-PLEASE READ THIS WARNING NOTICE:
-Because the Kiali CR lives in the same namespace as the operator, DO NOT uninstall the operator or delete the operator namespace without first removing the Kiali CR. If you do not follow this advice then the Kiali Operator deletion will hang indefinitely until you remove the finalizer from the Kiali CR, and then you may find your Kubernetes environment still has Kiali Server remnants left behind.
-================================
   {{- else if .Values.watchNamespace }}
 You have elected to install a Kiali CR in the operator watch namespace [{{ .Values.watchNamespace }}]. You should be able to access Kiali soon.
   {{- else if .Values.cr.namespace }}
@@ -30,10 +28,42 @@ You have elected to install a Kiali CR. You should be able to access Kiali soon.
   {{- end }}
 {{- else }}
   {{- if (not .Values.watchNamespace) }}
-You have elected not to install a Kiali CR. You must first install a Kiali CR before you can access Kiali. The operator is watching all namespaces, so you can create the Kiali CR anywhere.
+You have elected not to install a Kiali CR. You must first install a Kiali CR before you can access Kiali. The operator is watching all namespaces, so you can create the Kiali CR in any namespace the operator approves.
   {{- else }}
 You have elected not to install a Kiali CR. You must first install a Kiali CR in the operator watch namespace [{{ .Values.watchNamespace }}] before you can access Kiali.
   {{- end }}
+{{- end }}
+
+Note that the Kiali Operator only processes Kiali and OSSMConsole CRs created in approved
+namespaces (configured with the crAllowedNamespaces chart value).
+{{- if eq $allowed "**" }}
+Every namespace is approved (crAllowedNamespaces is set to '**') - only use this on clusters
+where solely trusted users can create CRs.
+{{- else if $allowed }}
+Approved namespaces: [{{ $allowed }}]. Note that an explicit list replaces the default, so the
+operator's own namespace must be included in the list to stay approved.
+{{- else }}
+Approved namespaces: [{{ .Release.Namespace }}] only - the default, which approves the
+operator's own namespace (the namespace this chart is installed in).
+{{- end }}
+{{- if $operatorNsApproved }}
+
+================================
+PLEASE READ THIS WARNING NOTICE:
+{{- if $crInOperatorNs }}
+Because the Kiali CR lives in the same namespace as the operator, DO NOT uninstall the operator or delete the operator namespace without first removing the Kiali CR. If you do not follow this advice then the Kiali Operator deletion will hang indefinitely until you remove the finalizer from the Kiali CR, and then you may find your Kubernetes environment still has Kiali Server remnants left behind.
+{{- else }}
+The operator's own namespace [{{ .Release.Namespace }}] is an approved namespace for Kiali CRs. If a Kiali CR is created in the same namespace as the operator, DO NOT uninstall the operator or delete the operator namespace without first removing the Kiali CR. If you do not follow this advice then the Kiali Operator deletion will hang indefinitely until you remove the finalizer from the Kiali CR, and then you may find your Kubernetes environment still has Kiali Server remnants left behind.
+{{- end }}
+================================
+{{- end }}
+A CR created in a namespace the operator watches but does not approve fails reconciliation and
+reports the rejection in its status; a CR created outside the operator's
+{{- if .Values.watchNamespace }} watch namespace [{{ .Values.watchNamespace }}]{{- else }} watch scope (the operator is watching all namespaces){{- end }}
+is never seen by the operator and gets no status from it.
+{{- if not .Values.cr.create }}
+To approve additional namespaces, set the crAllowedNamespaces chart value to a comma-separated
+list of namespaces (or '**' for all namespaces).
 {{- end }}
 
 If you ever want to uninstall the Kiali Operator, remember to delete the Kiali CR first before uninstalling the operator to give the operator a chance to uninstall and remove all the Kiali Server resources.
