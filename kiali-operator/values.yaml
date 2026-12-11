@@ -131,7 +131,7 @@ allowAllAccessibleNamespaces: true
 # for) a CR created in a namespace that is not in this list. The value is a
 # comma-separated list of namespaces.
 # If this is "" (the default), only the operator's own namespace is approved.
-# If this is "**", all namespaces are approved (the pre-2.36 behavior) - only use this on
+# If this is "**", all namespaces are approved (the pre-2.37 behavior) - only use this on
 # clusters where solely trusted users can create CRs.
 # Note: the namespaces where this chart itself creates Kiali CRs (watchNamespace, if set,
 # and cr.namespace when cr.create is true) are always implicitly approved. An explicit
