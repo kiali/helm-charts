@@ -1,0 +1,13 @@
+name: "kiali_internal_troubleshooting_defaults"
+description: "ConfigMap config.yaml contains kiali_internal.troubleshooting defaults"
+helm_args: []
+yq_query: >
+  select(.kind == "ConfigMap" and .metadata.name == "kiali") |
+  .data["config.yaml"] | @yamld | .kiali_internal.troubleshooting
+expected_result: |
+  enabled: true
+  graph_traffic:
+    cache_timeout: 10m
+    enabled: true
+    latency_threshold_ms: 0
+should_fail: false

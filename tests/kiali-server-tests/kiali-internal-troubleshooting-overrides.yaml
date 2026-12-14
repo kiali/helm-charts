@@ -1,0 +1,21 @@
+name: "kiali_internal_troubleshooting_overrides"
+description: "ConfigMap config.yaml reflects kiali_internal.troubleshooting overrides"
+helm_args:
+  - "--set"
+  - "kiali_internal.troubleshooting.enabled=false"
+  - "--set"
+  - "kiali_internal.troubleshooting.graph_traffic.cache_timeout=3m"
+  - "--set"
+  - "kiali_internal.troubleshooting.graph_traffic.enabled=false"
+  - "--set"
+  - "kiali_internal.troubleshooting.graph_traffic.latency_threshold_ms=250"
+yq_query: >
+  select(.kind == "ConfigMap" and .metadata.name == "kiali") |
+  .data["config.yaml"] | @yamld | .kiali_internal.troubleshooting
+expected_result: |
+  enabled: false
+  graph_traffic:
+    cache_timeout: 3m
+    enabled: false
+    latency_threshold_ms: 250
+should_fail: false

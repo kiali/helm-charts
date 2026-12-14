@@ -168,6 +168,16 @@ identity: {}
 kiali_feature_flags:
   disabled_features: []
 
+# Internal defaults (normally left alone). Exposed so ConfigMap tests and
+# --set overrides can configure the Troubleshooting dashboard.
+kiali_internal:
+  troubleshooting:
+    enabled: true
+    graph_traffic:
+      cache_timeout: 10m
+      enabled: true
+      latency_threshold_ms: 0
+
 login_token:
   signing_key: ""
 
