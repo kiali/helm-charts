@@ -1,7 +1,7 @@
 name: "rbac_no_cluster_wide_access"
-description: "Verify the expected objects are generated when cluster_wide_access is false, and the only cluster-scoped RBAC is the webhook-viewer ClusterRole and its ClusterRoleBinding"
+description: "Verify the expected objects are generated when cluster_wide_access is false, and the only cluster-scoped RBAC is the cluster-scoped-permissions ClusterRole and its ClusterRoleBinding"
 helm_args:
-  # Pin the release namespace: the webhook-viewer object names embed it, and helm
+  # Pin the release namespace: the cluster-scoped-permissions object names embed it, and helm
   # otherwise takes it from the current kube context, making the expected names vary by machine.
   - "--namespace"
   - "default"
@@ -17,9 +17,9 @@ expected_result: |
   ---
   ConfigMap:kiali
   ---
-  ClusterRole:kiali-default-webhook-viewer
+  ClusterRole:kiali-default-cluster-scoped-permissions
   ---
-  ClusterRoleBinding:kiali-default-webhook-viewer
+  ClusterRoleBinding:kiali-default-cluster-scoped-permissions
   ---
   Role:kiali-viewer
   ---
