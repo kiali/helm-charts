@@ -1,0 +1,12 @@
+name: "noncwa_cluster_scoped_permissions"
+description: "Non-CWA installs get the narrow cluster-scoped-permissions ClusterRole granting mutatingwebhookconfigurations read and tokenreviews create"
+helm_args:
+  # Pin the release namespace: the object names embed it, and helm otherwise
+  # takes it from the current kube context, which makes the expected names vary by machine.
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+yq_query: 'select(.kind == "ClusterRole" and .metadata.name == "kiali-default-cluster-scoped-permissions") | .kind + " " + ([.rules[] | (.apiGroups[0] + "/" + .resources[0] + ":" + .verbs[0])] | join(" "))'
+expected_result: |
+  ClusterRole admissionregistration.k8s.io/mutatingwebhookconfigurations:list authentication.k8s.io/tokenreviews:create
