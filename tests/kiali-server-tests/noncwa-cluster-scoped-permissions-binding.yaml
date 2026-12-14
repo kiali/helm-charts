@@ -1,0 +1,10 @@
+name: "noncwa_cluster_scoped_permissions_binding"
+description: "The cluster-scoped-permissions ClusterRoleBinding wires the ClusterRole to the Kiali service account"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+yq_query: 'select(.kind == "ClusterRoleBinding" and .metadata.name == "kiali-default-cluster-scoped-permissions") | .kind + " " + .roleRef.kind + " " + .roleRef.name + " " + .subjects[0].kind + "/" + .subjects[0].name + "/" + .subjects[0].namespace'
+expected_result: |
+  ClusterRoleBinding ClusterRole kiali-default-cluster-scoped-permissions ServiceAccount/kiali/default
