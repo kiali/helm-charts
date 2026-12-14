@@ -1,0 +1,12 @@
+name: "cwa_clusterrole_gatewayclasses_rule"
+description: "The cluster-wide-access ClusterRole keeps its gatewayclasses rule - it is the only grant of GatewayClass read in CWA mode"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=anonymous"
+yq_query: 'select(.kind == "ClusterRole" and .metadata.name == "kiali") | .metadata.name + ":" + ([.rules[] | .resources[]? | select(. == "gatewayclasses")] | join(","))'
+expected_result: |
+  kiali:gatewayclasses

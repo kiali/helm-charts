@@ -1,0 +1,22 @@
+name: "cwa_viewer_clusterrole_gateway_api_rules"
+description: "The cluster-wide viewer can read GatewayClasses and namespaced Gateway API resources"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=token"
+yq_query: >-
+  select(.kind == "ClusterRole" and .metadata.name == "kiali-viewer") |
+  [.rules[] | select(.apiGroups[] == "gateway.networking.k8s.io") |
+    (.verbs | sort | join(",")) as $verbs | .resources[] + ":" + $verbs] | sort | select(length > 0)
+expected_result: |
+  - gatewayclasses:get,list,watch
+  - gateways:get,list,watch
+  - grpcroutes:get,list,watch
+  - httproutes:get,list,watch
+  - referencegrants:get,list,watch
+  - tcproutes:get,list,watch
+  - tlsroutes:get,list,watch
+  - udproutes:get,list,watch

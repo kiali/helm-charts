@@ -1,0 +1,12 @@
+name: "cwa_clusterrole_oauthclients_rule"
+description: "The cluster-wide-access ClusterRole keeps its oauthclients rule - it is the only grant of the Kiali OAuthClient read in CWA mode when the openshift ClusterRole is absent"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=anonymous"
+yq_query: 'select(.kind == "ClusterRole" and .metadata.name == "kiali") | .metadata.name + ":" + ([.rules[] | .resources[]? | select(. == "oauthclients")] | join(","))'
+expected_result: |
+  kiali:oauthclients
