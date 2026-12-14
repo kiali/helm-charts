@@ -1,5 +1,5 @@
 name: "noncwa_role_no_webhook_rule"
-description: "The non-CWA per-namespace Role carries no mutatingwebhookconfigurations rule - a namespaced Role cannot grant a cluster-scoped resource; the webhook-viewer ClusterRole provides it"
+description: "The non-CWA per-namespace Role carries no mutatingwebhookconfigurations rule - a namespaced Role cannot grant a cluster-scoped resource; the cluster-scoped-permissions ClusterRole provides it"
 helm_args:
   - "--namespace"
   - "default"

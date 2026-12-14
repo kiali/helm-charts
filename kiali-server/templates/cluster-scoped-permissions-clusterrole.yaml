@@ -1,0 +1,34 @@
+{{- if not .Values.deployment.cluster_wide_access }}
+{{- if eq "false" (include "kiali-server.isSkippedResource" (dict "ctx" . "name" "clusterrole")) }}
+{{- /*
+In non-cluster-wide-access installs the Kiali service account only holds per-namespace
+Roles, so it cannot act on cluster-scoped resources. This narrow ClusterRole restores
+the cluster-scoped permissions those installs still need: reading the
+mutatingwebhookconfigurations that feed the Istio revision tags, and creating
+tokenreviews to verify user tokens (required for the Kiali-User audit header and AI
+identity resolution to reflect verified identities). The Kiali server degrades
+gracefully without it (the tags are skipped and unverified identities are not
+propagated), so an install that skips this resource keeps a reduced behavior. Its
+ClusterRoleBinding is in cluster-scoped-permissions-clusterrolebinding.yaml; each
+object carries its own skip guard.
+*/ -}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "kiali-server.fullname" . }}-{{ .Release.Namespace }}-cluster-scoped-permissions
+  labels:
+    {{- include "kiali-server.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["admissionregistration.k8s.io"]
+  resources:
+  - mutatingwebhookconfigurations
+  verbs:
+  - list
+- apiGroups: ["authentication.k8s.io"]
+  resources:
+  - tokenreviews
+  verbs:
+  - create
+{{- end }}
+{{- end }}

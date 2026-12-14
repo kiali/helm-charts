@@ -125,11 +125,6 @@ rules:
   - routes
   verbs:
   - get
-- apiGroups: ["authentication.k8s.io"]
-  resources:
-  - tokenreviews
-  verbs:
-  - create
 - apiGroups: ["oauth.openshift.io"]
   resources:
   - oauthclients
@@ -137,7 +132,14 @@ rules:
   - {{ include "kiali-server.fullname" $ }}-{{ $.Release.Namespace }}
   verbs:
   - get
-{{- /* MutatingWebhookConfigurations are cluster-scoped: only the ClusterRole rendered in cluster-wide-access mode can grant this read. In non-CWA mode the webhook-viewer ClusterRole provides it - a rule for a cluster-scoped resource in a namespaced Role would grant nothing. */ -}}
+{{- if $.Values.deployment.cluster_wide_access }}
+- apiGroups: ["authentication.k8s.io"]
+  resources:
+  - tokenreviews
+  verbs:
+  - create
+{{- end }}
+{{- /* MutatingWebhookConfigurations are cluster-scoped: only the ClusterRole rendered in cluster-wide-access mode can grant this read. In non-CWA mode the cluster-scoped-permissions ClusterRole provides it - a rule for a cluster-scoped resource in a namespaced Role would grant nothing. */ -}}
 {{- if $.Values.deployment.cluster_wide_access }}
 - apiGroups: ["admissionregistration.k8s.io"]
   resources:
