@@ -1,0 +1,21 @@
+name: "noncwa_viewer_role_gateway_api_rules"
+description: "The restricted viewer Role keeps the namespaced Gateway API reads - only GatewayClasses are omitted without cluster-wide access"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+  - "--set"
+  - "auth.strategy=token"
+yq_query: >-
+  select(.kind == "Role" and .metadata.name == "kiali-viewer") |
+  [.rules[] | select(.apiGroups[] == "gateway.networking.k8s.io") |
+    (.verbs | sort | join(",")) as $verbs | .resources[] + ":" + $verbs] | sort | select(length > 0)
+expected_result: |
+  - gateways:get,list,watch
+  - grpcroutes:get,list,watch
+  - httproutes:get,list,watch
+  - referencegrants:get,list,watch
+  - tcproutes:get,list,watch
+  - tlsroutes:get,list,watch
+  - udproutes:get,list,watch

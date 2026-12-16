@@ -1,0 +1,12 @@
+name: "noncwa_viewer_role_no_gatewayclasses_rule"
+description: "Restricted namespace Roles omit GatewayClasses because Kiali only discovers classes with cluster-wide access"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+  - "--set"
+  - "auth.strategy=token"
+yq_query: 'select(.kind == "Role" and .metadata.name == "kiali-viewer") | .metadata.name + ":" + ([.rules[] | .resources[]? | select(. == "gatewayclasses")] | join(","))'
+expected_result: |
+  kiali-viewer:

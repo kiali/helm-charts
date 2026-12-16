@@ -1,0 +1,12 @@
+name: "noncwa_role_no_oauthclients_rule"
+description: "The non-CWA per-namespace Role carries no oauthclients rule - OAuthClient is cluster-scoped in OpenShift and a namespaced Role cannot grant it; the openshift ClusterRole provides it"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+  - "--set"
+  - "auth.strategy=anonymous"
+yq_query: 'select(.kind == "Role" and .metadata.name == "kiali") | .metadata.name + ":" + ([.rules[] | .resources[]? | select(. == "oauthclients")] | join(","))'
+expected_result: |
+  kiali:
