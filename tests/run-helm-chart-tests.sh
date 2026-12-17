@@ -31,6 +31,15 @@ FAILED_TESTS=()
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMP_DIR="$(mktemp -d /tmp/kiali-helm-tests.XXXXXXXXXX)"
+# Force a deterministic kube context for 'helm template': with no current-context
+# helm falls back to the "default" namespace, so tests do not depend on (or leak
+# from) the caller's kube context, live cluster, or missing kubeconfig. The
+# empty config is created mode 600 so helm does not warn about a readable
+# kubeconfig, which would otherwise leak into the rendered YAML stream.
+FAKE_KUBECONFIG="${TEMP_DIR}/kubeconfig"
+printf 'apiVersion: v1\nkind: Config\nclusters: []\nusers: []\ncontexts: []\n' > "${FAKE_KUBECONFIG}"
+chmod 600 "${FAKE_KUBECONFIG}"
+export KUBECONFIG="${FAKE_KUBECONFIG}"
 
 # Change to script directory to ensure consistent working directory
 cd "${SCRIPT_DIR}"

@@ -264,6 +264,9 @@ run-helm-tests:
 	fi
 
 ## run-server-itests: Run Kiali Server Helm integration tests using chart-testing (requires live cluster)
+## On an OpenShift cluster a kiali_route_url is injected automatically (the chart defaults to
+## the openshift auth strategy there, which requires one); override with KIALI_ROUTE_URL=<url>.
+## On other clusters (e.g. the kind cluster used by CI) nothing is injected.
 .PHONY: run-server-itests
 run-server-itests: build-helm-charts
 	@echo "Checking if Kubernetes cluster is available..."
@@ -296,7 +299,13 @@ run-server-itests: build-helm-charts
 		echo "Downloaded ct to ${OUTDIR}/bin/ct" ;\
 	fi ;\
 	echo "Running Kiali Server Helm integration tests with chart-testing..." ;\
-	$$CT_BIN install --charts kiali-server --helm-extra-args "--timeout 2m" || TEST_EXIT_CODE=$$? ;\
+	CT_SET_ARGS="" ;\
+	KIALI_ROUTE_URL_SET="$$(${ROOTDIR}/hack/itest-route-url.sh "${KIALI_ROUTE_URL}")" ;\
+	if [ -n "$${KIALI_ROUTE_URL_SET}" ]; then \
+		echo "Injecting kiali_route_url=$${KIALI_ROUTE_URL_SET} (override with KIALI_ROUTE_URL=<url>)" ;\
+		CT_SET_ARGS="--helm-extra-set-args --set=kiali_route_url=$${KIALI_ROUTE_URL_SET}" ;\
+	fi ;\
+	$$CT_BIN install --charts kiali-server --helm-extra-args "--timeout 2m" $$CT_SET_ARGS || TEST_EXIT_CODE=$$? ;\
 	echo "" ;\
 	echo "Cleaning up test namespaces..." ;\
 	${ROOTDIR}/hack/helm-tests-cleanup.sh ;\
@@ -304,6 +313,7 @@ run-server-itests: build-helm-charts
 
 ## run-server-itest-single: Run a single Kiali Server Helm integration test (requires TEST_NAME variable and live cluster)
 ## Example: make run-server-itest-single TEST_NAME=selector-and-logic
+## On an OpenShift cluster a kiali_route_url is injected automatically; override with KIALI_ROUTE_URL=<url>.
 .PHONY: run-server-itest-single
 run-server-itest-single:
 	@if [ -z "$(TEST_NAME)" ]; then \
@@ -327,6 +337,12 @@ run-server-itest-single:
 	RELEASE_NAME="kiali-test-$(TEST_NAME)" ;\
 	NAMESPACE="kiali-test" ;\
 	TEST_EXIT_CODE=0 ;\
+	KIALI_ROUTE_URL_SET="$$(${ROOTDIR}/hack/itest-route-url.sh "${KIALI_ROUTE_URL}")" ;\
+	ROUTE_URL_SET_ARGS="" ;\
+	if [ -n "$${KIALI_ROUTE_URL_SET}" ]; then \
+		echo "Injecting kiali_route_url=$${KIALI_ROUTE_URL_SET} (override with KIALI_ROUTE_URL=<url>)" ;\
+		ROUTE_URL_SET_ARGS="--set=kiali_route_url=$${KIALI_ROUTE_URL_SET}" ;\
+	fi ;\
 	echo "Temporarily moving .helmignore to allow test templates..." ;\
 	if [ -f "kiali-server/.helmignore" ]; then \
 		mv kiali-server/.helmignore kiali-server/.helmignore.bak ;\
@@ -336,6 +352,7 @@ run-server-itest-single:
 		--namespace "$${NAMESPACE}" \
 		--create-namespace \
 		--values "$${VALUES_FILE}" \
+		$${ROUTE_URL_SET_ARGS} \
 		--wait --timeout 2m ; then \
 		echo "" ;\
 		echo "Running helm test..." ;\

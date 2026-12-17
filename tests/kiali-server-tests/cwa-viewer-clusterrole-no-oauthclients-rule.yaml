@@ -1,0 +1,12 @@
+name: "cwa_viewer_clusterrole_no_oauthclients_rule"
+description: "With token auth and cluster-wide-access, the viewer ClusterRole carries no oauthclients rule - the role templates never grant it; the openshift ClusterRole is the only grant, and only when auth.strategy=openshift"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=token"
+yq_query: 'select(.kind == "ClusterRole" and .metadata.name == "kiali-viewer") | .metadata.name + ":" + ([.rules[] | .resources[]? | select(. == "oauthclients")] | join(","))'
+expected_result: |
+  kiali-viewer:

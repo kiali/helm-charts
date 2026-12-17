@@ -1,0 +1,16 @@
+name: "nonopenshift_no_oauthclients_rule"
+description: "No object in a non-OpenShift render carries an oauthclients rule - the Kiali OAuthClient read is only granted on OpenShift"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "isOpenShift=false"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=header"
+yq_query: >
+  select(([.rules[]?.resources[]? | select(. == "oauthclients")] | length) > 0) |
+  .kind + "/" + .metadata.name
+expected_result: |
+should_fail: false

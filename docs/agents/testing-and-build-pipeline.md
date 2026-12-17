@@ -167,6 +167,8 @@ Key targets:
 | `run-helm-tests` | Runs helm template tests (server and/or operator); accepts `TEST_SUITE=server\|operator` and `DEBUG=true` |
 | `run-server-itests` | Runs integration tests via `chart-testing` against a live cluster; downloads `ct` v3.11.0 to `_output/bin/ct` if not in PATH; passes `--helm-extra-args "--timeout 2m"` (may need adjusting on slow clusters) |
 | `run-server-itest-single` | Runs a single CI fixture integration test; requires `TEST_NAME=<fixture-name>` |
+
+On an OpenShift cluster the chart defaults to the `openshift` auth strategy, which requires a route URL — most CI fixture files do not set one, so the itest targets inject `kiali_route_url` automatically (via `hack/itest-route-url.sh`): `https://kiali-itest.<apps domain>` derived from the cluster's default IngressController, or the value of `KIALI_ROUTE_URL=<url>` when passed. On non-OpenShift clusters (e.g. the kind cluster used by CI) nothing is injected — the default `token` auth strategy needs no route URL.
 | `help` | Lists all targets (parses `## comment:` annotations) |
 
 The build substitutes `${HELM_IMAGE_REPO}` and `${HELM_IMAGE_TAG}` tokens in `values.yaml` files using **`envsubst`** (not sed) before packaging. The source files always contain placeholder tokens; the substituted copy goes into `_output/charts/`.

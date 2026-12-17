@@ -1,0 +1,16 @@
+name: "openshift_anonymous_cwa_no_oauthclients_rule"
+description: "On OpenShift with anonymous auth and cluster-wide-access, no object carries an oauthclients rule (the openshift ClusterRole holds only the apiservers rule)"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "isOpenShift=true"
+  - "--set"
+  - "deployment.cluster_wide_access=true"
+  - "--set"
+  - "auth.strategy=anonymous"
+yq_query: >
+  select(([.rules[]?.resources[]? | select(. == "oauthclients")] | length) > 0) |
+  .kind + "/" + .metadata.name
+expected_result: |
+should_fail: false

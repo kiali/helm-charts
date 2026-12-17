@@ -67,8 +67,8 @@ spec:
       echo "Test 5: Verifying ConfigMap discovery selectors are NOT converted..."
       DS_YAML=$(kubectl get configmap {{ include "kiali-server.fullname" . }} -n {{ .Release.Namespace }} -o yaml | yq '.data."config.yaml"' | yq '.deployment.discovery_selectors' | yq 'sort_keys(..)')
       EXPECTED_DS="default:
-  - matchLabels:
-      istio-injection: enabled"
+        - matchLabels:
+            istio-injection: enabled"
       EXPECTED_DS_NORMALIZED=$(echo "$EXPECTED_DS" | yq 'sort_keys(..)')
       echo "Expected discovery_selectors:"
       echo "$EXPECTED_DS_NORMALIZED"
