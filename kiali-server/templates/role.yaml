@@ -128,16 +128,6 @@ rules:
   - routes
   verbs:
   - get
-{{- /* OAuthClients are cluster-scoped in OpenShift: only the ClusterRole rendered in cluster-wide-access mode can grant this read. In non-CWA mode the openshift ClusterRole (clusterrole-openshift.yaml) provides it - a rule for a cluster-scoped resource in a namespaced Role would grant nothing. */ -}}
-{{- if $.Values.deployment.cluster_wide_access }}
-- apiGroups: ["oauth.openshift.io"]
-  resources:
-  - oauthclients
-  resourceNames:
-  - {{ include "kiali-server.fullname" $ }}-{{ $.Release.Namespace }}
-  verbs:
-  - get
-{{- end }}
 {{- if $.Values.deployment.cluster_wide_access }}
 - apiGroups: ["authentication.k8s.io"]
   resources:

@@ -27,8 +27,8 @@ kiali-helm-charts/
 │   ├── templates/        # Deployment, ConfigMap, RBAC, Service, Ingress/Route, HPA, PDB, NetworkPolicy, OAuth
 │   └── ci/               # CI value fixtures for integration tests
 ├── tests/
-│   ├── kiali-server-tests/    # ~127 helm-template unit tests for server chart
-│   └── kiali-operator-tests/  # ~26 helm-template unit tests for operator chart
+│   ├── kiali-server-tests/    # helm-template unit tests for server chart
+│   └── kiali-operator-tests/  # helm-template unit tests for operator chart
 ├── hack/                 # Integration test setup/cleanup scripts
 ├── Makefile              # Build, test, CRD-sync targets
 └── docs/                 # Published Helm chart index (kiali.org/helm-charts)

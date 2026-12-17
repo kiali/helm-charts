@@ -58,11 +58,11 @@ spec:
       echo "Test 5: Checking discovery selectors conversion..."
       DS_YAML=$(kubectl get configmap {{ include "kiali-server.fullname" . }} -n {{ .Release.Namespace }} -o yaml | yq '.data."config.yaml"' | yq '.deployment.discovery_selectors' | yq 'sort_keys(..)')
       EXPECTED_DS="default:
-  - matchExpressions:
-      - key: kubernetes.io/metadata.name
-        operator: In
-        values:
-          - {{ .Release.Namespace }}"
+        - matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: In
+              values:
+                - {{ .Release.Namespace }}"
       EXPECTED_DS_NORMALIZED=$(echo "$EXPECTED_DS" | yq 'sort_keys(..)')
       echo "Expected discovery_selectors:"
       echo "$EXPECTED_DS_NORMALIZED"

@@ -1,0 +1,23 @@
+name: "noncwa_openshift_clusterrole_oauthclients_rule"
+description: "With cluster-wide-access disabled and auth.strategy=openshift, the openshift ClusterRole still grants the oauthclients get rule scoped to this Kiali instance - the only grant in restricted mode"
+helm_args:
+  - "--namespace"
+  - "default"
+  - "--set"
+  - "isOpenShift=true"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+  - "--set"
+  - "auth.strategy=openshift"
+  - "--set"
+  - "kiali_route_url=https://kiali.example.com"
+yq_query: >
+  select(.kind == "ClusterRole" and (.metadata.name | test("-openshift$"))) |
+  .rules[] | select(.resources[] == "oauthclients") |
+  {"apiGroups": .apiGroups[0], "resources": .resources[0], "resourceNames": .resourceNames[0], "verbs": .verbs[0]}
+expected_result: |
+  apiGroups: "oauth.openshift.io"
+  resources: oauthclients
+  resourceNames: kiali-default
+  verbs: get
+should_fail: false
