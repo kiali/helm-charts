@@ -1,0 +1,17 @@
+name: "istio_rbac_default"
+description: "Verify default Istio RBAC permissions retain wildcard resources"
+helm_args:
+  - "--set"
+  - "auth.strategy=token"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+  - "--set"
+  - "deployment.image_version=v2.36.1"
+yq_query: >
+  select(.kind == "Role" and .metadata.name == "kiali-viewer")
+  | .rules[]
+  | select(.apiGroups | index("networking.istio.io"))
+  | .resources
+expected_result: |
+  - "*"
+should_fail: false

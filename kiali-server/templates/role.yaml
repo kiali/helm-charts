@@ -67,20 +67,10 @@ rules:
   - list
   - watch
   - patch
-- apiGroups:
-  - networking.istio.io
-  - security.istio.io
-  - extensions.istio.io
-  - telemetry.istio.io
-  - inference.networking.k8s.io
-  resources: ["*"]
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - delete
-  - patch
+{{ include "kiali-server.istioRbacRules" (dict
+    "resources" $.Values.rbac.istio_resources
+    "verbs" (list "get" "list" "watch" "create" "delete" "patch")
+) }}
 - apiGroups: ["gateway.networking.k8s.io"]
   resources:
   - gateways

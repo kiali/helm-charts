@@ -64,17 +64,10 @@ rules:
   - get
   - list
   - watch
-- apiGroups:
-  - networking.istio.io
-  - security.istio.io
-  - extensions.istio.io
-  - telemetry.istio.io
-  - inference.networking.k8s.io
-  resources: ["*"]
-  verbs:
-  - get
-  - list
-  - watch
+{{ include "kiali-server.istioRbacRules" (dict
+    "resources" $.Values.rbac.istio_resources
+    "verbs" (list "get" "list" "watch")
+) }}
 {{- /* Kiali discovers GatewayClasses only with cluster-wide access. */ -}}
 {{- if $.Values.deployment.cluster_wide_access }}
 - apiGroups: ["gateway.networking.k8s.io"]
