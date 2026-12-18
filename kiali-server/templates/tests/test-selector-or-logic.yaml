@@ -68,6 +68,9 @@ spec:
       # Verify ConfigMap discovery selectors are converted
       echo "Test 5: Verifying ConfigMap discovery selectors are converted..."
       DS_YAML=$(kubectl get configmap {{ include "kiali-server.fullname" . }} -n {{ .Release.Namespace }} -o yaml | yq '.data."config.yaml"' | yq '.deployment.discovery_selectors' | yq 'sort_keys(..)')
+      # The selectors match kiali-itest-or=first OR kiali-itest-or=second, labels
+      # only the namespaces created for this test carry, so nothing else on the
+      # cluster can widen the converted list.
       EXPECTED_DS="default:
         - matchExpressions:
             - key: kubernetes.io/metadata.name

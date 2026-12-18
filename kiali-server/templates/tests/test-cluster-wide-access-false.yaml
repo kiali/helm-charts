@@ -54,8 +54,18 @@ spec:
       fi
       echo "✓ ClusterRoleBinding correctly not created"
 
-      # Test 5: Verify ConfigMap discovery selectors are converted
-      echo "Test 5: Checking discovery selectors conversion..."
+      # Test 5: No wildcards anywhere in the viewer Role (apiGroups, resources or verbs)
+      echo "Test 5: Verifying no wildcards in the viewer Role..."
+      kubectl get role {{ include "kiali-server.fullname" . }}-viewer -n {{ .Release.Namespace }} -o json > /tmp/role.json
+      if grep -q '"\*"' /tmp/role.json; then
+        echo "✗ FAIL: viewer Role contains wildcard permissions:"
+        grep '"\*"' /tmp/role.json
+        exit 1
+      fi
+      echo "✓ no wildcards in apiGroups, resources or verbs"
+
+      # Test 6: Verify ConfigMap discovery selectors are converted
+      echo "Test 6: Checking discovery selectors conversion..."
       DS_YAML=$(kubectl get configmap {{ include "kiali-server.fullname" . }} -n {{ .Release.Namespace }} -o yaml | yq '.data."config.yaml"' | yq '.deployment.discovery_selectors' | yq 'sort_keys(..)')
       EXPECTED_DS="default:
         - matchExpressions:

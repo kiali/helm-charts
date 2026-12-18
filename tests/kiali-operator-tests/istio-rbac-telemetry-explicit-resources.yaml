@@ -1,0 +1,12 @@
+name: "operator_istio_rbac_telemetry_explicit_resources"
+description: "Verify Operator ClusterRole names telemetry.istio.io resources explicitly"
+helm_args:
+  - "--set"
+  - "onlyViewOnlyMode=false"
+yq_query: >
+  select(.kind == "ClusterRole")
+  | .rules[]
+  | select(.apiGroups[] == "telemetry.istio.io")
+  | .resources
+expected_result: |
+  - telemetries

@@ -1,0 +1,21 @@
+name: "istio_rbac_explicit_resources"
+description: "Verify Kiali Server RBAC uses explicit Istio resource names"
+helm_args:
+  - "--set"
+  - "auth.strategy=token"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+yq_query: >
+  select(.kind == "Role" and .metadata.name == "kiali-viewer")
+  | .rules[]
+  | select(.apiGroups[] == "networking.istio.io")
+  | .resources
+expected_result: |
+  - virtualservices
+  - destinationrules
+  - gateways
+  - serviceentries
+  - sidecars
+  - workloadentries
+  - workloadgroups
+  - envoyfilters

@@ -1,0 +1,14 @@
+name: "istio_rbac_telemetry_explicit_resources"
+description: "Verify Kiali Server RBAC names telemetry.istio.io resources explicitly"
+helm_args:
+  - "--set"
+  - "auth.strategy=token"
+  - "--set"
+  - "deployment.cluster_wide_access=false"
+yq_query: >
+  select(.kind == "Role" and .metadata.name == "kiali-viewer")
+  | .rules[]
+  | select(.apiGroups[] == "telemetry.istio.io")
+  | .resources
+expected_result: |
+  - telemetries

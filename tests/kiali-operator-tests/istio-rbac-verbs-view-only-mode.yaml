@@ -1,0 +1,17 @@
+name: "operator_istio_rbac_verbs_view_only_mode"
+description: "Verify every Istio and inference rule in the Operator ClusterRole carries only the read verbs when onlyViewOnlyMode is true"
+helm_args:
+  - "--set"
+  - "onlyViewOnlyMode=true"
+# Collect each rule's verb list (not the union of verbs across rules) so a single
+# rule that keeps a write verb shows up as a second distinct list. yq's collect
+# emits [] for every document the select filters out, hence the length check.
+yq_query: >
+  select(.kind == "ClusterRole")
+  | [.rules[] | select(.apiGroups[] | test("istio\.io$|^inference\.networking\.k8s\.io$")) | .verbs]
+  | unique
+  | select(length > 0)
+expected_result: |
+  - - get
+    - list
+    - watch
