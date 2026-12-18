@@ -67,10 +67,71 @@ rules:
   - list
   - watch
   - patch
-{{ include "kiali-server.istioRbacRules" (dict
-    "resources" $.Values.rbac.istio_resources
-    "verbs" (list "get" "list" "watch" "create" "delete" "patch")
-) }}
+- apiGroups:
+  - networking.istio.io
+  resources:
+  - virtualservices
+  - destinationrules
+  - gateways
+  - serviceentries
+  - sidecars
+  - workloadentries
+  - workloadgroups
+  - envoyfilters
+  - proxyconfigs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
+- apiGroups:
+  - security.istio.io
+  resources:
+  - authorizationpolicies
+  - peerauthentications
+  - requestauthentications
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
+- apiGroups:
+  - extensions.istio.io
+  resources:
+  - wasmplugins
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
+- apiGroups:
+  - telemetry.istio.io
+  resources:
+  - telemetries
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
+- apiGroups:
+  - inference.networking.k8s.io
+  resources:
+  - inferencepools
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+  - patch
 - apiGroups: ["gateway.networking.k8s.io"]
   resources:
   - gateways

@@ -1,0 +1,20 @@
+name: "operator_istio_rbac_explicit_resources"
+description: "Verify Operator ClusterRole uses explicit Istio resource names"
+helm_args:
+  - "--set"
+  - "onlyViewOnlyMode=false"
+yq_query: >
+  select(.kind == "ClusterRole")
+  | .rules[]
+  | select(.apiGroups | index("networking.istio.io"))
+  | .resources
+expected_result: |
+  - virtualservices
+  - destinationrules
+  - gateways
+  - serviceentries
+  - sidecars
+  - workloadentries
+  - workloadgroups
+  - envoyfilters
+  - proxyconfigs

@@ -64,10 +64,56 @@ rules:
   - get
   - list
   - watch
-{{ include "kiali-server.istioRbacRules" (dict
-    "resources" $.Values.rbac.istio_resources
-    "verbs" (list "get" "list" "watch")
-) }}
+- apiGroups:
+  - networking.istio.io
+  resources:
+  - virtualservices
+  - destinationrules
+  - gateways
+  - serviceentries
+  - sidecars
+  - workloadentries
+  - workloadgroups
+  - envoyfilters
+  - proxyconfigs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - security.istio.io
+  resources:
+  - authorizationpolicies
+  - peerauthentications
+  - requestauthentications
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - extensions.istio.io
+  resources:
+  - wasmplugins
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - telemetry.istio.io
+  resources:
+  - telemetries
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - inference.networking.k8s.io
+  resources:
+  - inferencepools
+  verbs:
+  - get
+  - list
+  - watch
 {{- /* Kiali discovers GatewayClasses only with cluster-wide access. */ -}}
 {{- if $.Values.deployment.cluster_wide_access }}
 - apiGroups: ["gateway.networking.k8s.io"]

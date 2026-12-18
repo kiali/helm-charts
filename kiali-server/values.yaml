@@ -51,54 +51,6 @@ clustering:
     label: "kiali.io/multiCluster=true"
   clusters: []
 
-# Istio RBAC resource configuration.
-#
-# By default, Kiali uses wildcard resource permissions for Istio API groups.
-#
-# Kubernetes environments with restrictive admission policies, such as
-# Azure Policy or OPA Gatekeeper, may prohibit wildcard RBAC permissions.
-#
-# To avoid wildcard permissions, configure explicit resource names
-# for each required Istio API group.
-#
-# Official Istio API references:
-# https://istio.io/latest/docs/reference/config/networking/
-# https://istio.io/latest/docs/reference/config/security/
-# https://istio.io/latest/docs/reference/config/proxy_extensions/wasm-plugin/
-# https://istio.io/latest/docs/reference/config/telemetry/
-#
-# Note:
-# Explicit resource lists must be maintained when Istio introduces
-# additional resources. Missing resources may cause Kiali functionality
-# to become unavailable.
-#
-# An empty map preserves the existing wildcard behavior.
-# For example:
-#  rbac:
-#    istio_resources:
-#      networking.istio.io:
-#        - virtualservices
-#        - destinationrules
-#        - gateways
-#        - serviceentries
-#        - sidecars
-#        - workloadentries
-#        - workloadgroups
-#        - envoyfilters
-#        - proxyconfigs
-#      security.istio.io:
-#        - authorizationpolicies
-#        - peerauthentications
-#        - requestauthentications
-#      extensions.istio.io:
-#        - wasmplugins
-#      telemetry.istio.io:
-#        - telemetries
-#      inference.networking.k8s.io:
-#        - inferencepools
-rbac:
-  istio_resources: {}
-
 deployment:
   # The helm chart will apply a restrictive security context to user-defined containers and initContainers
   # and will prevent write access to secret-backed volumes. These restrictions cannot be overridden.
