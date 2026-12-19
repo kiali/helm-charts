@@ -305,7 +305,14 @@ run-server-itests: build-helm-charts
 		echo "Injecting kiali_route_url=$${KIALI_ROUTE_URL_SET} (override with KIALI_ROUTE_URL=<url>)" ;\
 		CT_SET_ARGS="--helm-extra-set-args --set=kiali_route_url=$${KIALI_ROUTE_URL_SET}" ;\
 	fi ;\
+	echo "Temporarily moving .helmignore to allow test templates..." ;\
+	if [ -f "kiali-server/.helmignore" ]; then \
+		mv kiali-server/.helmignore kiali-server/.helmignore.bak ;\
+	fi ;\
 	$$CT_BIN install --charts kiali-server --helm-extra-args "--timeout 2m" $$CT_SET_ARGS || TEST_EXIT_CODE=$$? ;\
+	if [ -f "kiali-server/.helmignore.bak" ]; then \
+		mv kiali-server/.helmignore.bak kiali-server/.helmignore ;\
+	fi ;\
 	echo "" ;\
 	echo "Cleaning up test namespaces..." ;\
 	${ROOTDIR}/hack/helm-tests-cleanup.sh ;\

@@ -135,3 +135,102 @@ jobs:
     - name: Run Kiali Server Helm integration tests
       run: |
         make run-server-itests
+  kiali-operator-helm-integration-tests:
+    name: Kiali Operator Helm Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+
+    - name: Setup Helm
+      uses: Azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2  # v5.0.0
+      with:
+        version: ${{ env.HELM_VERSION }}
+
+    - name: Determine kiali-operator source
+      # The operator chart and the operator templates/CSVs change together in
+      # coordinated PRs (helm-charts PR + kiali-operator PR, same branch name),
+      # so the operator image must be built from the matching source. For a pull
+      # request, prefer the PR author's kiali-operator fork on the same branch,
+      # then kiali's, then fall back to master. A push (to master) only ever uses
+      # kiali's repo: a fork's master - e.g. the merger's - may be arbitrarily stale.
+      # The event values are passed through env, never interpolated into the
+      # script, because a branch name is attacker-controlled input.
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PR_AUTHOR: ${{ github.event.pull_request.head.repo.owner.login }}
+        PR_BRANCH: ${{ github.head_ref || github.ref_name }}
+      run: |
+        if [ "${EVENT_NAME}" == "pull_request" ]; then
+          OWNERS="${PR_AUTHOR} kiali"
+        else
+          OWNERS="kiali"
+        fi
+        OPERATOR_SRC=""
+        for owner in ${OWNERS}; do
+          if git ls-remote --exit-code --heads "https://github.com/${owner}/kiali-operator.git" "refs/heads/${PR_BRANCH}" > /dev/null 2>&1; then
+            OPERATOR_SRC="${owner}/kiali-operator:${PR_BRANCH}"
+            break
+          fi
+        done
+        if [ -z "${OPERATOR_SRC}" ]; then
+          OPERATOR_SRC="kiali/kiali-operator:master"
+        fi
+        echo "Using kiali-operator source: ${OPERATOR_SRC}"
+        echo "OPERATOR_SRC=${OPERATOR_SRC}" >> "$GITHUB_ENV"
+
+    - name: Clone kiali-operator source
+      # OPERATOR_SRC is "<owner>/kiali-operator:<branch>" - the part before the
+      # colon is the full repo path, not just the owner, so it is used as-is
+      # and must not get "/kiali-operator" appended a second time.
+      run: |
+        repo="${OPERATOR_SRC%%:*}"
+        branch="${OPERATOR_SRC##*:}"
+        git clone --single-branch --branch "${branch}" "https://github.com/${repo}.git" kiali-operator-src
+
+    - name: Create kind cluster
+      uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc  # v1.14.0
+      # A real local registry, because the operator chart's image pull policy
+      # is Always: an image side-loaded with "kind load" would never be used.
+      # The registry is published on the runner as localhost:5000 and wired into
+      # the kind nodes as kind-registry:5000.
+      with:
+        registry: true
+        registry_name: kind-registry
+        registry_port: 5000
+
+    - name: Build and push operator image to the local registry
+      # The released quay.io/kiali/kiali-operator image is not used: on
+      # coordinated PRs its shipped templates can lag the chart under test,
+      # and RBAC escalation then fails when the operator grants permissions
+      # the chart no longer gives it.
+      run: |
+        docker build --pull \
+          --build-arg OPERATOR_BASE_IMAGE_REPO=quay.io/operator-framework/ansible-operator \
+          --build-arg OPERATOR_BASE_IMAGE_VERSION=v1.42.3 \
+          -t localhost:5000/kiali/kiali-operator:ci \
+          -f kiali-operator-src/build/Dockerfile kiali-operator-src
+        docker push localhost:5000/kiali/kiali-operator:ci
+
+    - name: Install Istio and Prometheus
+      run: |
+        helm repo add istio https://blob.istio.io/istio-release/charts
+        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+        helm repo update
+        kubectl create namespace istio-system
+        helm install istio-base istio/base -n istio-system --wait
+        helm install istiod istio/istiod -n istio-system --wait --set pilot.resources.requests.cpu=100m --set pilot.resources.requests.memory=128Mi
+        helm install prometheus prometheus-community/prometheus -n istio-system --wait --set server.resources.requests.cpu=100m --set server.resources.requests.memory=128Mi --set alertmanager.enabled=false --set prometheus-pushgateway.enabled=false --set kube-state-metrics.enabled=false --set prometheus-node-exporter.enabled=false
+
+    - name: Verify Istio and Prometheus installation
+      run: |
+        kubectl get pods -n istio-system
+        kubectl wait --for=condition=ready pod -l app=istiod -n istio-system --timeout=300s
+        kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=prometheus -n istio-system --timeout=300s || kubectl get pods -n istio-system
+
+    - name: Run Kiali Operator Helm integration tests
+      # The kind nodes reach the local registry as kind-registry:5000 (the
+      # name the image was pushed under, localhost:5000, only exists on the runner).
+      run: |
+        make run-operator-itests OPERATOR_ITEST_IMAGE_REPO=kind-registry:5000/kiali/kiali-operator OPERATOR_ITEST_IMAGE_TAG=ci

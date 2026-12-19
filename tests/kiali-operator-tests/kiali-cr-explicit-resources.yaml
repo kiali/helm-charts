@@ -1,0 +1,30 @@
+name: "operator_kiali_cr_explicit_resources"
+description: "Verify Operator ClusterRole grants the Kiali CR resources and their status subresources explicitly, with the verbs each rule needs"
+# Pin the complete kiali.io rules, not just their resources, so a lost verb
+# (e.g. patch on the /status subresources, which status updates require) fails.
+# yq's collect emits [] for every document the select filters out, hence the length check.
+yq_query: >
+  select(.kind == "ClusterRole")
+  | [.rules[] | select(.apiGroups[] == "kiali.io")]
+  | select(length > 0)
+expected_result: |
+  - apiGroups: ["kiali.io"]
+    resources:
+      - kialis
+      - ossmconsoles
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+  - apiGroups: ["kiali.io"]
+    resources:
+      - kialis/status
+      - ossmconsoles/status
+    verbs:
+      - get
+      - patch
+      - update

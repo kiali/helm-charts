@@ -42,6 +42,52 @@ spec:
       fi
       echo "✓ Full RoleBinding found"
 
+      # Test 3: No wildcards anywhere in the full Role (apiGroups, resources or verbs)
+      echo "Test 3: Verifying no wildcards in the full Role..."
+      kubectl get role {{ include "kiali-server.fullname" . }} -n {{ .Release.Namespace }} -o json > /tmp/role.json
+      if grep -q '"\*"' /tmp/role.json; then
+        echo "✗ FAIL: full Role contains wildcard permissions:"
+        grep '"\*"' /tmp/role.json
+        exit 1
+      fi
+      echo "✓ no wildcards in apiGroups, resources or verbs"
+
+      # Test 4: Each istio apiGroup rule carries its exact explicit resource list.
+      # The comparison is scoped per rule (select by apiGroup) so a resource
+      # present in a different rule (e.g. gateways also in the Gateway API rule)
+      # cannot mask a missing istio entry.
+      echo "Test 4: Verifying exact explicit istio resources per apiGroup..."
+      curl -LO "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64"
+      chmod +x yq_linux_amd64
+      mv yq_linux_amd64 yq
+      check_resources() {
+        GROUP="$1"; EXPECTED="$2"
+        ACTUAL=$(yq ".rules[] | select(.apiGroups[] == \"${GROUP}\") | .resources[]" /tmp/role.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        if [ "${ACTUAL}" != "${EXPECTED}" ]; then
+          echo "✗ FAIL: ${GROUP} resources [${ACTUAL}] != expected [${EXPECTED}]"
+          exit 1
+        fi
+        echo "✓ ${GROUP}: ${ACTUAL}"
+      }
+      check_resources "networking.istio.io" "destinationrules envoyfilters gateways serviceentries sidecars virtualservices workloadentries workloadgroups"
+      check_resources "security.istio.io" "authorizationpolicies peerauthentications requestauthentications"
+      check_resources "extensions.istio.io" "trafficextensions wasmplugins"
+      check_resources "telemetry.istio.io" "telemetries"
+      check_resources "inference.networking.k8s.io" "inferencepools"
+
+      # Test 5: Every istio apiGroup rule carries the exact read+write verb set,
+      # scoped per rule so verbs granted by unrelated rules (e.g. create on
+      # pods/portforward) cannot mask a lost istio write verb.
+      echo "Test 5: Verifying exact verbs on every istio rule..."
+      for g in networking.istio.io security.istio.io extensions.istio.io telemetry.istio.io inference.networking.k8s.io; do
+        ACTUAL=$(yq ".rules[] | select(.apiGroups[] == \"${g}\") | .verbs[]" /tmp/role.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        if [ "${ACTUAL}" != "create delete get list patch watch" ]; then
+          echo "✗ FAIL: ${g} verbs [${ACTUAL}] != expected [create delete get list patch watch]"
+          exit 1
+        fi
+      done
+      echo "✓ every istio rule grants get, list, watch, create, delete, patch"
+
       echo ""
       echo "Anonymous auth validated! ✅"
       echo "Full Roles (not viewer) created with auth.strategy=anonymous and view_only_mode=false"
