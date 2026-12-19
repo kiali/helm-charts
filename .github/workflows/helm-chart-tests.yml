@@ -181,10 +181,13 @@ jobs:
         echo "OPERATOR_SRC=${OPERATOR_SRC}" >> "$GITHUB_ENV"
 
     - name: Clone kiali-operator source
+      # OPERATOR_SRC is "<owner>/kiali-operator:<branch>" - the part before the
+      # colon is the full repo path, not just the owner, so it is used as-is
+      # and must not get "/kiali-operator" appended a second time.
       run: |
-        owner="${OPERATOR_SRC%%:*}"
+        repo="${OPERATOR_SRC%%:*}"
         branch="${OPERATOR_SRC##*:}"
-        git clone --single-branch --branch "${branch}" "https://github.com/${owner}/kiali-operator.git" kiali-operator-src
+        git clone --single-branch --branch "${branch}" "https://github.com/${repo}.git" kiali-operator-src
 
     - name: Create kind cluster
       uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc  # v1.14.0
