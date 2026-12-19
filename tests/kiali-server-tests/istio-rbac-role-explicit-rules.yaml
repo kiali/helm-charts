@@ -7,8 +7,8 @@ helm_args:
   - "deployment.view_only_mode=false"
   - "--set"
   - "deployment.cluster_wide_access=false"
-# The istio-rbac-*-explicit-resources tests pin the viewer Role; this pins the
-# complete rules (groups, resources and verbs) of the write-capable Role. yq's
+# Pins the complete rules (groups, resources and verbs) of the write-capable Role;
+# istio-rbac-role-viewer-explicit-rules does the same for the viewer Role. yq's
 # collect emits [] for every document the select filters out, hence the length check.
 yq_query: >
   select(.kind == "Role" and .metadata.name == "kiali")
