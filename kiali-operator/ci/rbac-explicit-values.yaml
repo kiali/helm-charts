@@ -1,0 +1,10 @@
+# Integration test: the operator's own ClusterRole must name every RBAC group,
+# resource and verb explicitly - no wildcard permissions anywhere, explicit
+# kiali.io rules including the status subresources, and the explicit istio
+# resource lists the operator must hold to grant them to the server.
+testName: rbac-explicit
+# ct installs from the source directory where values.yaml still contains the
+# ${HELM_IMAGE_*} build tokens, so the image must be set explicitly here.
+image:
+  repo: quay.io/kiali/kiali-operator
+  tag: latest

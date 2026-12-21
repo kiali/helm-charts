@@ -14,10 +14,13 @@ deployment:
       initial_delay_seconds: 1
       period_seconds: 1
   cluster_wide_access: false
+  # Labels used by no other test and no real workload, so only the namespaces
+  # created for this test (hack/helm-tests-setup.sh) can match, whatever else
+  # exists on the cluster.
   discovery_selectors:
     default:
     - matchLabels:
-        istio-injection: enabled
+        kiali-itest-or: first
     - matchLabels:
-        monitoring: prometheus
+        kiali-itest-or: second
 

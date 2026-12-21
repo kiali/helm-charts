@@ -200,8 +200,8 @@ kubectl create namespace test-and-labels-only # istio-injection=enabled, env=dev
 kubectl create namespace test-and-expr-only   # istio-injection=disabled, env=prod
 
 # OR logic tests — multiple selectors (union)
-kubectl create namespace test-or-first-match  # istio-injection=enabled
-kubectl create namespace test-or-second-match # monitoring=prometheus
+kubectl create namespace test-or-first-match  # kiali-itest-or=first
+kubectl create namespace test-or-second-match # kiali-itest-or=second
 kubectl create namespace test-or-neither      # app=other
 
 # Operator expression tests — NotIn, Exists, DoesNotExist

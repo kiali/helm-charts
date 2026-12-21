@@ -1,18 +1,23 @@
 name: "deployment_view_only_mode_disabled"
-description: "Verify view only mode disabled creates ClusterRole with write permissions"
+description: "Verify view only mode disabled creates ClusterRole with write permissions, and that every Istio and inference rule carries exactly the same read and write verbs"
 helm_args:
   - "--set"
   - "deployment.view_only_mode=false"
   - "--set"
   - "auth.strategy=anonymous"
-yq_query: "select(.kind == \"ClusterRole\") | {\"name\": .metadata.name, \"istioVerbs\": (.rules[] | select(.apiGroups[] | test(\"istio.io\")) | .verbs)}"
+# Collect each rule's verb list (not the union of verbs across rules) so a single
+# rule that gains or loses a verb shows up as a second distinct list.
+yq_query: >
+  select(.kind == "ClusterRole")
+  | {"name": .metadata.name, "istioVerbs": ([.rules[] | select(.apiGroups[] | test("istio\.io$|^inference\.networking\.k8s\.io$")) | .verbs] | unique)}
+  | select((.istioVerbs | length) > 0)
 expected_result: |
   name: kiali
   istioVerbs:
-    - get
-    - list
-    - watch
-    - create
-    - delete
-    - patch
+    - - get
+      - list
+      - watch
+      - create
+      - delete
+      - patch
 should_fail: false

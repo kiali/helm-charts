@@ -53,6 +53,16 @@ spec:
       fi
       echo "✓ Viewer RoleBinding found"
 
+      # Test 4: No wildcards anywhere in the viewer Role (apiGroups, resources or verbs)
+      echo "Test 4: Verifying no wildcards in the viewer Role..."
+      kubectl get role {{ include "kiali-server.fullname" . }}-viewer -n {{ .Release.Namespace }} -o json > /tmp/role.json
+      if grep -q '"\*"' /tmp/role.json; then
+        echo "✗ FAIL: viewer Role contains wildcard permissions:"
+        grep '"\*"' /tmp/role.json
+        exit 1
+      fi
+      echo "✓ no wildcards in apiGroups, resources or verbs"
+
       echo ""
       echo "View-only mode validated! ✅"
   restartPolicy: Never

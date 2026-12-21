@@ -1,0 +1,101 @@
+{{- if eq .Values.testName "rbac-explicit" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "kiali-operator.fullname" . }}-test-rbac-explicit
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kiali-operator.labels" . | nindent 4 }}
+    ci-test: "true"
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  serviceAccountName: {{ include "kiali-operator.fullname" . }}-test
+  containers:
+  - name: test
+    image: quay.io/curl/curl:latest
+    command:
+    - /bin/sh
+    - -c
+    - |
+      set -e
+      curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+      chmod +x kubectl
+      export PATH="$(pwd):$PATH"
+      echo "Testing that the Operator ClusterRole names every RBAC group, resource and verb explicitly (no wildcards)..."
+
+      CR_NAME={{ include "kiali-operator.fullname" . }}
+
+      # Test 1: Verify the operator ClusterRole exists
+      echo "Test 1: Verifying operator ClusterRole exists..."
+      if ! kubectl get clusterrole "${CR_NAME}" 2>/dev/null; then
+        echo "✗ FAIL: operator ClusterRole [${CR_NAME}] should exist"
+        exit 1
+      fi
+      echo "✓ operator ClusterRole found"
+
+      kubectl get clusterrole "${CR_NAME}" -o json > /tmp/clusterrole.json
+
+      # Test 2: No wildcards anywhere in the ClusterRole (apiGroups, resources or verbs)
+      echo "Test 2: Verifying no wildcards in the ClusterRole..."
+      if grep -q '"\*"' /tmp/clusterrole.json; then
+        echo "✗ FAIL: operator ClusterRole contains wildcard permissions:"
+        grep '"\*"' /tmp/clusterrole.json
+        exit 1
+      fi
+      echo "✓ no wildcards in apiGroups, resources or verbs"
+
+      # Test 3: The kiali.io rules are explicit with their exact verb sets,
+      # scoped per rule so a verb granted by another rule cannot mask a lost
+      # one (e.g. patch missing from the /status subresource rule)
+      echo "Test 3: Verifying exact kiali.io rules..."
+      curl -LO "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64"
+      chmod +x yq_linux_amd64
+      mv yq_linux_amd64 yq
+      check_kiali_rule() {
+        ANCHOR_RES="$1"; EXPECTED_RES="$2"; EXPECTED_VERBS="$3"; DESC="$4"
+        ACTUAL_RES=$(yq ".rules[] | select(.apiGroups[] == \"kiali.io\") | select(.resources[] == \"${ANCHOR_RES}\") | .resources[]" /tmp/clusterrole.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        ACTUAL_VERBS=$(yq ".rules[] | select(.apiGroups[] == \"kiali.io\") | select(.resources[] == \"${ANCHOR_RES}\") | .verbs[]" /tmp/clusterrole.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        if [ "${ACTUAL_RES}" != "${EXPECTED_RES}" ]; then
+          echo "✗ FAIL: ${DESC} resources [${ACTUAL_RES}] != expected [${EXPECTED_RES}]"
+          exit 1
+        fi
+        if [ "${ACTUAL_VERBS}" != "${EXPECTED_VERBS}" ]; then
+          echo "✗ FAIL: ${DESC} verbs [${ACTUAL_VERBS}] != expected [${EXPECTED_VERBS}]"
+          exit 1
+        fi
+        echo "✓ ${DESC}: ${ACTUAL_RES} [${ACTUAL_VERBS}]"
+      }
+      check_kiali_rule "kialis" "kialis ossmconsoles" "create delete get list patch update watch" "kiali.io CR rule"
+      check_kiali_rule "kialis/status" "kialis/status ossmconsoles/status" "get patch update" "kiali.io status rule"
+
+      # Test 4: Each istio apiGroup rule carries its exact explicit resource list
+      # and verb set - these are what the operator must hold to grant them to the
+      # server (RBAC escalation). Scoped per rule so a resource or verb present in
+      # another rule cannot mask a missing istio entry.
+      echo "Test 4: Verifying exact explicit istio rules..."
+      check_istio_rule() {
+        GROUP="$1"; EXPECTED_RES="$2"
+        ACTUAL_RES=$(yq ".rules[] | select(.apiGroups[] == \"${GROUP}\") | .resources[]" /tmp/clusterrole.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        ACTUAL_VERBS=$(yq ".rules[] | select(.apiGroups[] == \"${GROUP}\") | .verbs[]" /tmp/clusterrole.json | tr -d '"' | sort | tr '\n' ' ' | sed 's/ $//')
+        if [ "${ACTUAL_RES}" != "${EXPECTED_RES}" ]; then
+          echo "✗ FAIL: ${GROUP} resources [${ACTUAL_RES}] != expected [${EXPECTED_RES}]"
+          exit 1
+        fi
+        if [ "${ACTUAL_VERBS}" != "create delete get list patch watch" ]; then
+          echo "✗ FAIL: ${GROUP} verbs [${ACTUAL_VERBS}] != expected [create delete get list patch watch]"
+          exit 1
+        fi
+        echo "✓ ${GROUP}: ${ACTUAL_RES} [${ACTUAL_VERBS}]"
+      }
+      check_istio_rule "networking.istio.io" "destinationrules envoyfilters gateways serviceentries sidecars virtualservices workloadentries workloadgroups"
+      check_istio_rule "security.istio.io" "authorizationpolicies peerauthentications requestauthentications"
+      check_istio_rule "extensions.istio.io" "trafficextensions wasmplugins"
+      check_istio_rule "telemetry.istio.io" "telemetries"
+      check_istio_rule "inference.networking.k8s.io" "inferencepools"
+
+      echo ""
+      echo "Explicit RBAC validated! ✅"
+  restartPolicy: Never
+{{- end }}

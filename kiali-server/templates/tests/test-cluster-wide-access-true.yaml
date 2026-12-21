@@ -51,8 +51,18 @@ spec:
       fi
       echo "✓ RoleBinding correctly not created"
 
+      # Test 5: No wildcards anywhere in the viewer ClusterRole (apiGroups, resources or verbs)
+      echo "Test 5: Verifying no wildcards in the viewer ClusterRole..."
+      kubectl get clusterrole {{ include "kiali-server.fullname" . }}-viewer -o json > /tmp/role.json
+      if grep -q '"\*"' /tmp/role.json; then
+        echo "✗ FAIL: viewer ClusterRole contains wildcard permissions:"
+        grep '"\*"' /tmp/role.json
+        exit 1
+      fi
+      echo "✓ no wildcards in apiGroups, resources or verbs"
+
       # Verify ConfigMap discovery selectors are NOT converted (should be empty when not provided)
-      echo "Test 5: Verifying ConfigMap discovery selectors are empty..."
+      echo "Test 6: Verifying ConfigMap discovery selectors are empty..."
       curl -LO "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64"
       chmod +x yq_linux_amd64
       mv yq_linux_amd64 yq
